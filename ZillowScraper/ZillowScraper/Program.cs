@@ -1,4 +1,15 @@
-﻿using System;
+﻿/* 
+ * Developer: Cave Arnold
+ * AI Assistant: Gemini
+ * Date: April 21, 2026
+ * Version: 1.1.0
+ * 
+ * Change:
+ *  Version 1.1.0 : Altered to only insert a new record when the balance (price) changes.
+ * 
+*/
+
+using System;
 using System.Net.Http;
 using System.Text.Json;
 using System.Threading.Tasks;
@@ -11,7 +22,7 @@ namespace ZillowPriceFetcher
     {
         // Configuration Constants
         private const string ApiUrl = "https://private-zillow.p.rapidapi.com/pro/byaddress?propertyaddress=1948%20Grigio%20Place%2C%20Easton%2C%20PA%2018045";
-        private const string RapidApiKey = "YOUR_RAPIDAPI_KEY_HERE"; // Replace with your actual RapidAPI Key
+        private const string RapidApiKey = "RapidAPI Key"; // Replace with your actual RapidAPI Key
         private const string RapidApiHost = "private-zillow.p.rapidapi.com";
 
         private const string DbConnectionString = @"Server=(localdb)\MSSQLLocalDB;Database=Guyton-Klinger-Withdrawals;Trusted_Connection=True;TrustServerCertificate=True;";
@@ -99,8 +110,8 @@ namespace ZillowPriceFetcher
             // Using a MERGE statement to UPSERT (Update if exists, Insert if it doesn't)
             string sqlQuery = @"
                 MERGE INTO [dbo].[Balances] AS target
-                USING (SELECT @SequenceID AS SequenceID, @Name AS Name) AS source
-                ON target.SequenceID = source.SequenceID AND target.Name = source.Name
+                USING (SELECT @SequenceID AS SequenceID, @Balance AS Balance) AS source
+                ON target.SequenceID = source.SequenceID AND target.Balance = source.Balance
                 WHEN MATCHED THEN
                     UPDATE SET 
                         Balance = @Balance, 
