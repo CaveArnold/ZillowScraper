@@ -107,19 +107,26 @@ namespace ZillowPriceFetcher
 
         private static async Task SaveToDatabaseAsync(decimal? price, string errorMessage)
         {
-            // Using a MERGE statement to UPSERT (Update if exists, Insert if it doesn't)
+            // Compare against the most recent known price only (not every price ever recorded),
+            // so a price that returns to an older value is stored as a new record instead of
+            // re-stamping the old one. Error rows have a NULL balance and are skipped here.
             string sqlQuery = @"
-                MERGE INTO [dbo].[Balances] AS target
-                USING (SELECT @SequenceID AS SequenceID, @Balance AS Balance) AS source
-                ON target.SequenceID = source.SequenceID AND target.Balance = source.Balance
-                WHEN MATCHED THEN
-                    UPDATE SET 
-                        Balance = @Balance, 
-                        Type = @Type, 
-                        Error = @Error, 
+                DECLARE @LatestID INT, @LatestBalance MONEY;
+
+                SELECT TOP (1) @LatestID = ID, @LatestBalance = Balance
+                FROM [dbo].[Balances]
+                WHERE SequenceID = @SequenceID AND Balance IS NOT NULL
+                ORDER BY LastUpdate DESC, ID DESC;
+
+                -- NULL never compares equal, so the first run and error runs always insert.
+                IF @LatestBalance = @Balance
+                    UPDATE [dbo].[Balances]
+                    SET Type = @Type,
+                        Error = @Error,
                         LastUpdate = @LastUpdate
-                WHEN NOT MATCHED THEN
-                    INSERT (SequenceID, Name, Balance, Type, Error, LastUpdate)
+                    WHERE ID = @LatestID;
+                ELSE
+                    INSERT INTO [dbo].[Balances] (SequenceID, Name, Balance, Type, Error, LastUpdate)
                     VALUES (@SequenceID, @Name, @Balance, @Type, @Error, @LastUpdate);";
 
             using SqlConnection connection = new SqlConnection(DbConnectionString);
