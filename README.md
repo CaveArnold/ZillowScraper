@@ -22,10 +22,9 @@ This console application runs a sequential, automated process to fetch property 
 
 **4. Database Synchronization (Upsert)**
 * Extracted data (or the error state, if applicable) is passed to the `SaveToDatabaseAsync` method.
-* A SQL `MERGE` statement is executed against the `[dbo].[Balances]` table.
-* **Version 1.1.0 Logic:** The `MERGE` statement evaluates both the `SequenceID` and the `Balance`. 
-    * If a record with the exact same ID and balance already exists, it simply **Updates** the timestamp and error states. 
-    * If the balance has changed (or no record exists), it **Inserts** a brand-new record, ensuring historical price changes are tracked.
+* The new price is compared against the most recent known price (latest non-error record) for the `SequenceID` in the `[dbo].[Balances]` table.
+    * If the price is unchanged, that latest record simply has its timestamp and error state **Updated**.
+    * If the price has changed (including back to a value seen earlier), no record exists yet, or the run failed, a brand-new record is **Inserted**, ensuring historical price changes are tracked.
 * The success or failure of the database transaction is logged.
 
 **5. Graceful Shutdown**
